@@ -25,6 +25,7 @@
     <section>
         <div class="mb-3">
             <button type="button"
+                    id="btnNuevoProducto"
                     name="nuevoProducto"
                     class="btn btn-primary"
                     data-bs-toggle="modal"
@@ -54,24 +55,27 @@
                         <td th:text="${producto.stock}"></td>
                         <td>
                             <a th:href="@{/productos/ver/{id}(id=${producto.id})}"
-   class="btn btn-info btn-sm text-white p-0 d-inline-flex align-items-center justify-content-center"
-   style="width: 24px; height: 24px;"
-   title="Ver"
-   aria-label="ver">
-    <i class="fa-solid fa-eye fa-xs"></i>
-</a>
-                            <button type="button"
-                                    class="btn btn-warning btn-sm text-white p-0 d-inline-flex align-items-center justify-content-center"
-                                    style="width: 24px; height: 24px;"
-                                    title="Modificar"
-                                    aria-label="modificar">
+                               class="btn btn-info btn-sm text-white p-0 d-inline-flex align-items-center justify-content-center"
+                               style="width: 24px; height: 24px;"
+                               title="Ver"
+                               aria-label="ver">
+                                <i class="fa-solid fa-eye fa-xs"></i>
+                            </a>
+                            <a th:href="@{/productos/modificar/{id}(id=${producto.id})}"
+                               class="btn btn-warning btn-sm text-white p-0 d-inline-flex align-items-center justify-content-center"
+                               style="width: 24px; height: 24px;"
+                               title="Modificar"
+                               aria-label="modificar">
                                 <i class="fa-solid fa-pen-to-square fa-xs"></i>
-                            </button>
+                            </a>
                             <button type="button"
                                     class="btn btn-danger btn-sm p-0 d-inline-flex align-items-center justify-content-center"
                                     style="width: 24px; height: 24px;"
                                     title="Eliminar"
-                                    aria-label="eliminar">
+                                    aria-label="eliminar"
+                                    th:data-id="${producto.id}"
+                                    th:data-nombre="${producto.nombre}"
+                                    onclick="confirmarEliminacion(this.dataset.id, this.dataset.nombre)">
                                 <i class="fa-solid fa-trash fa-xs"></i>
                             </button>
                         </td>
@@ -81,35 +85,71 @@
         </div>
     </section>
 
-    <!-- Ventana Modal: nuevoProducto -->
+    <!-- Formulario oculto para ejecutar POST /productos/eliminar/{id} -->
+    <form id="formEliminarProducto" method="post" style="display: none;"></form>
+
+    <!-- Ventana Modal: nuevoProducto (Nuevo / Modificar) -->
     <div class="modal fade" id="nuevoProducto" tabindex="-1" aria-labelledby="nuevoProductoLabel" aria-hidden="true">
         <div class="modal-dialog">
             <div class="modal-content">
-                <form th:action="@{/productos/nuevoProducto}" method="post">
+                <form id="formProducto"
+                      th:action="${modoEdicion} ? @{/productos/modificarProducto} : @{/productos/nuevoProducto}"
+                      method="post">
                     <div class="modal-header">
-                        <h5 class="modal-title" id="nuevoProductoLabel">Nuevo Producto</h5>
+                        <h5 class="modal-title"
+                            id="nuevoProductoLabel"
+                            th:text="${modoEdicion} ? 'Modificar Producto' : 'Nuevo Producto'">Nuevo Producto</h5>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                     </div>
                     <div class="modal-body">
+                        <input type="hidden" id="modoEdicion" name="modoEdicion" th:value="${modoEdicion}">
+
                         <div class="mb-3">
                             <label for="id" class="form-label">ID</label>
-                            <input type="text" class="form-control" id="id" name="id" placeholder="Opcional (se autogenera si se deja vacío)">
+                            <input type="text"
+                                   class="form-control"
+                                   id="id"
+                                   name="id"
+                                   th:value="${productoForm != null ? productoForm.id : ''}"
+                                   th:readonly="${modoEdicion}"
+                                   placeholder="Opcional (se autogenera si se deja vacío)">
                         </div>
                         <div class="mb-3">
                             <label for="nombre" class="form-label">Nombre</label>
-                            <input type="text" class="form-control" id="nombre" name="nombre" required>
+                            <input type="text"
+                                   class="form-control"
+                                   id="nombre"
+                                   name="nombre"
+                                   th:value="${productoForm != null ? productoForm.nombre : ''}"
+                                   required>
                         </div>
                         <div class="mb-3">
                             <label for="precio" class="form-label">Precio</label>
-                            <input type="number" step="0.01" class="form-control" id="precio" name="precio" required>
+                            <input type="number"
+                                   step="0.01"
+                                   class="form-control"
+                                   id="precio"
+                                   name="precio"
+                                   th:value="${productoForm != null ? productoForm.precio : ''}"
+                                   required>
                         </div>
                         <div class="mb-3">
                             <label for="categoria" class="form-label">Categoría</label>
-                            <input type="text" class="form-control" id="categoria" name="categoria" required>
+                            <input type="text"
+                                   class="form-control"
+                                   id="categoria"
+                                   name="categoria"
+                                   th:value="${productoForm != null ? productoForm.categoria : ''}"
+                                   required>
                         </div>
                         <div class="mb-3">
                             <label for="stock" class="form-label">Stock</label>
-                            <input type="number" class="form-control" id="stock" name="stock" required>
+                            <input type="number"
+                                   class="form-control"
+                                   id="stock"
+                                   name="stock"
+                                   th:value="${productoForm != null ? productoForm.stock : ''}"
+                                   required>
                         </div>
                     </div>
                     <div class="modal-footer">
@@ -120,6 +160,82 @@
             </div>
         </div>
     </div>
+
+    <script th:inline="javascript">
+        let swalBootstrap;
+
+        // 8.4 Método general para mostrar mensajes Flash enviados desde el controlador
+        function mostrarMensajeControlador(mensaje, tipo) {
+            if (!mensaje || typeof swalBootstrap === 'undefined') {
+                return;
+            }
+            swalBootstrap.fire({
+                title: 'Notificación',
+                text: mensaje,
+                icon: tipo || 'info',
+                confirmButtonText: 'Aceptar'
+            });
+        }
+
+        // 8.6 Confirmación de eliminación con SweetAlert para Bootstrap
+        function confirmarEliminacion(id, nombre) {
+            swalBootstrap.fire({
+                title: 'Eliminar Producto',
+                text: '¿Estás seguro de eliminar el producto: ' + nombre + '?',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonText: 'Sí, eliminar',
+                cancelButtonText: 'Cancelar'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    const formEliminar = document.getElementById('formEliminarProducto');
+                    formEliminar.setAttribute('action', '/productos/eliminar/' + encodeURIComponent(id));
+                    formEliminar.submit();
+                }
+            });
+        }
+
+        document.addEventListener('DOMContentLoaded', function () {
+            swalBootstrap = Swal.mixin({
+                customClass: {
+                    confirmButton: 'btn btn-danger me-2',
+                    cancelButton: 'btn btn-secondary'
+                },
+                buttonsStyling: false
+            });
+
+            // Lectura de Flash Attributes inyectados por RedirectAttributes
+            const mensajeFlash = /*[[${mensaje}]]*/ null;
+            const tipoMensajeFlash = /*[[${tipoMensaje}]]*/ 'info';
+            mostrarMensajeControlador(mensajeFlash, tipoMensajeFlash);
+
+            // Manejo de la modal Nuevo / Modificar
+            const modoEdicionInicial = /*[[${modoEdicion}]]*/ false;
+            const modalElement = document.getElementById('nuevoProducto');
+            const form = document.getElementById('formProducto');
+            const tituloModal = document.getElementById('nuevoProductoLabel');
+            const inputModoEdicion = document.getElementById('modoEdicion');
+            const inputId = document.getElementById('id');
+            const btnNuevo = document.getElementById('btnNuevoProducto');
+
+            if (modoEdicionInicial) {
+                const modal = new bootstrap.Modal(modalElement);
+                modal.show();
+            }
+
+            btnNuevo.addEventListener('click', function () {
+                form.setAttribute('action', '/productos/nuevoProducto');
+                tituloModal.textContent = 'Nuevo Producto';
+                inputModoEdicion.value = 'false';
+                inputId.removeAttribute('readonly');
+                inputId.value = '';
+                document.getElementById('nombre').value = '';
+                document.getElementById('precio').value = '';
+                document.getElementById('categoria').value = '';
+                document.getElementById('stock').value = '';
+            });
+        });
+    </script>
 </main>
 </body>
 </html>
