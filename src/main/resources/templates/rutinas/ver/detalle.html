@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/base :: layout(~{::title}, ~{::main})}">
+<head>
+    <title th:text="${rutina.nombre + ' - Fit Core Gym'}">Detalle de Rutina</title>
+</head>
+<body>
+<main>
+    <style>
+        .btn-accion {
+            width: 24px;
+            height: 24px;
+            padding: 0;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.75rem;
+        }
+    </style>
+
+    <!-- Ruta de navegación superior -->
+    <nav aria-label="breadcrumb" class="mb-3">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a th:href="@{/}">Inicio</a></li>
+            <li class="breadcrumb-item"><a th:href="@{/rutinas}">Rutinas</a></li>
+            <li class="breadcrumb-item active" aria-current="page" th:text="${rutina.nombre}">Rutina</li>
+        </ol>
+    </nav>
+
+    <!-- Encabezado y acciones principales -->
+    <section class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+        <div>
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                <h2 class="fw-bold mb-0" th:text="${rutina.nombre}">Nombre de Rutina</h2>
+                <span class="badge fs-6"
+                      th:classappend="${rutina.nivelDificultad == 'Avanzado'} ? 'bg-danger' : (${rutina.nivelDificultad == 'Intermedio'} ? 'bg-warning text-dark' : 'bg-info text-dark')"
+                      th:text="${rutina.nivelDificultad}">
+                    Nivel
+                </span>
+            </div>
+            <p class="text-muted mb-1" th:text="'Objetivo: ' + ${rutina.objetivo}">Objetivo de la rutina</p>
+            <div th:if="${socioAsignado != null}" class="small">
+                <span class="text-muted">Socio asignado:</span>
+                <a th:href="@{/socios/ver/{id}(id=${socioAsignado.id})}" class="fw-semibold text-decoration-none">
+                    <span class="font-monospace" th:text="${socioAsignado.matricula}">FCG-000</span> -
+                    <span th:text="${socioAsignado.nombre}">Nombre del Socio</span>
+                </a>
+            </div>
+        </div>
+
+        <div class="d-flex gap-2">
+            <button type="button" class="btn btn-warning fw-semibold" data-bs-toggle="modal" data-bs-target="#modalAgregarEjercicio">
+                <i class="fa-solid fa-dumbbell me-1"></i>Agregar Ejercicio
+            </button>
+            <a th:href="@{/rutinas}" class="btn btn-outline-secondary">
+                <i class="fa-solid fa-arrow-left me-1"></i>Volver
+            </a>
+        </div>
+    </section>
+
+    <!-- Tabla de Ejercicios Embebidos -->
+    <section class="card shadow-sm border-0">
+        <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+            <span class="fw-semibold">
+                <i class="fa-solid fa-list-ol text-warning me-2"></i>Ejercicios de la Rutina
+            </span>
+            <span class="badge bg-warning text-dark"
+                  th:text="${(rutina.ejercicios != null ? rutina.ejercicios.size() : 0) + ' registrados'}">
+                0 registrados
+            </span>
+        </div>
+        <div class="card-body p-0">
+            <div th:if="${#lists.isEmpty(rutina.ejercicios)}" class="text-center text-muted py-4">
+                Esta rutina aún no tiene ejercicios. Usa el botón <strong>Agregar Ejercicio</strong> para comenzar.
+            </div>
+
+            <div th:if="${!#lists.isEmpty(rutina.ejercicios)}" class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>#</th>
+                            <th>Ejercicio</th>
+                            <th>Grupo Muscular</th>
+                            <th class="text-center">Series</th>
+                            <th class="text-center">Repeticiones</th>
+                            <th class="text-center">Descanso</th>
+                            <th class="text-center">Acción</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="ej, iterStat : ${rutina.ejercicios}">
+                            <td class="text-muted" th:text="${iterStat.count}">1</td>
+                            <td class="fw-semibold" th:text="${ej.nombre}">Ejercicio</td>
+                            <td>
+                                <span class="badge bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle"
+                                      th:text="${ej.grupoMuscular}">Grupo</span>
+                            </td>
+                            <td class="text-center fw-semibold" th:text="${ej.series}">3</td>
+                            <td class="text-center" th:text="${ej.repeticiones}">12</td>
+                            <td class="text-center" th:text="${ej.descansoSegundos + ' seg'}">60 seg</td>
+                            <td class="text-center">
+                                <button type="button"
+                                        class="btn btn-outline-danger btn-accion"
+                                        title="Quitar ejercicio"
+                                        th:data-indice="${iterStat.index}"
+                                        th:data-nombre="${ej.nombre}"
+                                        onclick="confirmarEliminarEjercicio(this.dataset.indice, this.dataset.nombre)">
+                                    <i class="fa-solid fa-trash"></i>
+                                </button>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- Modal para Agregar Ejercicio -->
+    <div class="modal fade" id="modalAgregarEjercicio" tabindex="-1" aria-labelledby="tituloModalEjercicio" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <form th:action="@{/rutinas/{id}/ejercicios/agregar(id=${rutina.id})}" method="post">
+                    <div class="modal-header">
+                        <h5 class="modal-title fw-bold" id="tituloModalEjercicio">
+                            <i class="fa-solid fa-dumbbell text-warning me-2"></i>Agregar Ejercicio
+                        </h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label for="ejNombre" class="form-label fw-semibold">Nombre del Ejercicio</label>
+                            <input type="text" class="form-control" id="ejNombre" name="nombre"
+                                   placeholder="Ej. Press inclinado con barra" required>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="ejGrupo" class="form-label fw-semibold">Grupo Muscular</label>
+                            <select class="form-select" id="ejGrupo" name="grupoMuscular" required>
+                                <option value="Pecho">Pecho</option>
+                                <option value="Espalda">Espalda</option>
+                                <option value="Pierna">Pierna</option>
+                                <option value="Hombro">Hombro</option>
+                                <option value="Brazos">Brazos</option>
+                                <option value="Core">Core</option>
+                                <option value="Full Body">Full Body</option>
+                            </select>
+                        </div>
+
+                        <div class="row g-3">
+                            <div class="col-md-4">
+                                <label for="ejSeries" class="form-label fw-semibold">Series</label>
+                                <input type="number" min="1" max="20" class="form-control" id="ejSeries"
+                                       name="series" value="4" required>
+                            </div>
+                            <div class="col-md-4">
+                                <label for="ejRepeticiones" class="form-label fw-semibold">Repeticiones</label>
+                                <input type="text" class="form-control" id="ejRepeticiones"
+                                       name="repeticiones" placeholder="10-12" required>
+                            </div>
+                            <div class="col-md-4">
+                                <label for="ejDescanso" class="form-label fw-semibold">Descanso (seg)</label>
+                                <input type="number" min="0" step="5" class="form-control" id="ejDescanso"
+                                       name="descansoSegundos" value="60" required>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" class="btn btn-warning fw-semibold">
+                            <i class="fa-solid fa-plus me-1"></i>Agregar a la Rutina
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Formulario oculto para eliminar ejercicio -->
+    <form id="formEliminarEjercicio" method="post" class="d-none"></form>
+
+    <script th:inline="javascript">
+        const rutinaIdActual = /*[[${rutina.id}]]*/ '';
+        const rutinasBaseUrl = /*[[@{/rutinas}]]*/ '/rutinas';
+
+        document.addEventListener('DOMContentLoaded', function () {
+            const mensajeExito = /*[[${mensajeExito}]]*/ null;
+            const mensajeError = /*[[${mensajeError}]]*/ null;
+
+            if (mensajeExito) {
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Operación exitosa',
+                    text: mensajeExito,
+                    confirmButtonText: 'Aceptar'
+                });
+            } else if (mensajeError) {
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Atención',
+                    text: mensajeError,
+                    confirmButtonText: 'Aceptar'
+                });
+            }
+        });
+
+        function confirmarEliminarEjercicio(indice, nombre) {
+            Swal.fire({
+                title: 'Quitar ejercicio',
+                text: '¿Deseas eliminar "' + nombre + '" de esta rutina?',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#dc3545',
+                cancelButtonColor: '#6c757d',
+                confirmButtonText: 'Sí, quitar',
+                cancelButtonText: 'Cancelar'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    const form = document.getElementById('formEliminarEjercicio');
+                    form.action = rutinasBaseUrl + '/' + rutinaIdActual + '/ejercicios/eliminar/' + indice;
+                    form.submit();
+                }
+            });
+        }
+    </script>
+</main>
+</body>
+</html>

@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/base :: layout(~{::title}, ~{::main})}">
+<head>
+    <title th:text="${socio.nombre + ' - Fit Core Gym'}">Detalle del Socio</title>
+</head>
+<body>
+<main>
+    <!-- Ruta de navegación superior -->
+    <nav aria-label="breadcrumb" class="mb-3">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a th:href="@{/}">Inicio</a></li>
+            <li class="breadcrumb-item"><a th:href="@{/socios}">Socios</a></li>
+            <li class="breadcrumb-item active" aria-current="page" th:text="${socio.nombre}">Socio</li>
+        </ol>
+    </nav>
+
+    <!-- Encabezado con acciones principales -->
+    <section class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+        <div>
+            <div class="d-flex align-items-center gap-2 mb-1">
+                <span class="badge bg-primary font-monospace fs-6" th:text="${socio.matricula}">FCG-000</span>
+                <h2 class="fw-bold mb-0" th:text="${socio.nombre}">Nombre del Socio</h2>
+            </div>
+            <div class="text-muted small">
+                <span class="me-3"><i class="fa-solid fa-envelope me-1"></i><span th:text="${socio.correo}">correo@ejemplo.com</span></span>
+                <span><i class="fa-solid fa-phone me-1"></i><span th:text="${socio.telefono}">0000000000</span></span>
+            </div>
+        </div>
+
+        <div class="d-flex gap-2">
+            <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#modalRenovarMembresia">
+                <i class="fa-solid fa-rotate me-1"></i>Renovar / Cambiar Plan
+            </button>
+            <a th:href="@{/socios}" class="btn btn-outline-secondary">
+                <i class="fa-solid fa-arrow-left me-1"></i>Volver
+            </a>
+        </div>
+    </section>
+
+    <!-- Tarjeta resumen de Membresía Actual -->
+    <section class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+            <span class="fw-semibold">
+                <i class="fa-solid fa-id-card text-warning me-2"></i>Membresía Actual
+            </span>
+            <span class="badge fs-6"
+                  th:classappend="${estadoVigencia == 'Vigente'} ? 'bg-success' : (${estadoVigencia == 'Próxima a vencer'} ? 'bg-warning text-dark' : (${estadoVigencia == 'Vencida'} ? 'bg-danger' : 'bg-secondary'))"
+                  th:text="${estadoVigencia}">
+                Vigente
+            </span>
+        </div>
+        <div class="card-body">
+            <div th:if="${socio.membresiaActual == null}" class="text-muted mb-0">
+                Este socio aún no tiene una membresía asignada. Usa el botón <strong>Renovar / Cambiar Plan</strong> para activar una.
+            </div>
+
+            <div th:if="${socio.membresiaActual != null}" class="row g-3">
+                <div class="col-sm-6 col-lg-3">
+                    <span class="text-muted small d-block">Plan Contratado</span>
+                    <span class="fs-5 fw-bold text-primary" th:text="${socio.membresiaActual.nombrePlan}">Plan</span>
+                </div>
+                <div class="col-sm-6 col-lg-3">
+                    <span class="text-muted small d-block">Tarifa Pagada</span>
+                    <span class="fs-5 fw-semibold"
+                          th:text="${'$' + #numbers.formatDecimal(socio.membresiaActual.precioPagado, 1, 'COMMA', 2, 'POINT') + ' MXN'}">
+                        $0.00 MXN
+                    </span>
+                </div>
+                <div class="col-sm-6 col-lg-3">
+                    <span class="text-muted small d-block">Fecha de Inicio</span>
+                    <span class="fs-5 fw-semibold"
+                          th:text="${socio.membresiaActual.fechaInicio != null ? #temporals.format(socio.membresiaActual.fechaInicio, 'dd/MM/yyyy') : '-'}">
+                        01/01/2026
+                    </span>
+                </div>
+                <div class="col-sm-6 col-lg-3">
+                    <span class="text-muted small d-block">Fecha de Vencimiento</span>
+                    <span class="fs-5 fw-bold"
+                          th:classappend="${estadoVigencia == 'Vencida'} ? 'text-danger' : 'text-success'"
+                          th:text="${socio.membresiaActual.fechaVencimiento != null ? #temporals.format(socio.membresiaActual.fechaVencimiento, 'dd/MM/yyyy') : '-'}">
+                        31/01/2026
+                    </span>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Sección inferior organizada en dos pestañas -->
+    <section class="card shadow-sm border-0">
+        <div class="card-header bg-white border-bottom-0 pt-3 px-3">
+            <ul class="nav nav-tabs card-header-tabs" id="tabsDetalleSocio" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active fw-semibold" id="pagos-tab" data-bs-toggle="tab"
+                            data-bs-target="#panel-pagos" type="button" role="tab"
+                            aria-controls="panel-pagos" aria-selected="true">
+                        <i class="fa-solid fa-receipt text-success me-1"></i>Historial de Pagos
+                        <span class="badge bg-secondary ms-1"
+                              th:text="${socio.historialPagos != null ? socio.historialPagos.size() : 0}">0</span>
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link fw-semibold" id="rutinas-tab" data-bs-toggle="tab"
+                            data-bs-target="#panel-rutinas" type="button" role="tab"
+                            aria-controls="panel-rutinas" aria-selected="false">
+                        <i class="fa-solid fa-person-running text-warning me-1"></i>Rutinas Asignadas
+                        <span class="badge bg-secondary ms-1" th:text="${rutinas.size()}">0</span>
+                    </button>
+                </li>
+            </ul>
+        </div>
+
+        <div class="card-body">
+            <div class="tab-content" id="contenidoTabsSocio">
+                <!-- Pestaña 1: Historial de Pagos -->
+                <div class="tab-pane fade show active" id="panel-pagos" role="tabpanel" aria-labelledby="pagos-tab" tabindex="0">
+                    <div th:if="${#lists.isEmpty(socio.historialPagos)}" class="text-center text-muted py-4">
+                        No hay pagos registrados para este socio.
+                    </div>
+
+                    <div th:if="${!#lists.isEmpty(socio.historialPagos)}" class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>#</th>
+                                    <th>Fecha de Pago</th>
+                                    <th>Plan Contratado</th>
+                                    <th>Método de Pago</th>
+                                    <th class="text-end">Monto</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr th:each="pago, iterStat : ${socio.historialPagos}">
+                                    <td class="text-muted" th:text="${iterStat.count}">1</td>
+                                    <td th:text="${pago.fechaPago != null ? #temporals.format(pago.fechaPago, 'dd/MM/yyyy HH:mm') : '-'}">
+                                        01/01/2026 12:00
+                                    </td>
+                                    <td class="fw-semibold" th:text="${pago.planNombre}">Plan</td>
+                                    <td>
+                                        <span class="badge bg-light text-dark border" th:text="${pago.metodoPago}">Efectivo</span>
+                                    </td>
+                                    <td class="text-end fw-bold text-success"
+                                        th:text="${'$' + #numbers.formatDecimal(pago.monto, 1, 'COMMA', 2, 'POINT') + ' MXN'}">
+                                        $0.00 MXN
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Pestaña 2: Rutinas Asignadas -->
+                <div class="tab-pane fade" id="panel-rutinas" role="tabpanel" aria-labelledby="rutinas-tab" tabindex="0">
+                    <div th:if="${#lists.isEmpty(rutinas)}" class="text-center text-muted py-4">
+                        Este socio todavía no tiene rutinas de entrenamiento activas asignadas.
+                    </div>
+
+                    <div th:if="${!#lists.isEmpty(rutinas)}" class="row g-3">
+                        <div class="col-12" th:each="rutina : ${rutinas}">
+                            <div class="card border">
+                                <div class="card-header bg-light d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                    <div>
+                                        <h5 class="fw-bold mb-0" th:text="${rutina.nombre}">Nombre de Rutina</h5>
+                                        <small class="text-muted" th:text="'Objetivo: ' + ${rutina.objetivo}">Objetivo</small>
+                                    </div>
+                                    <span class="badge"
+                                          th:classappend="${rutina.nivelDificultad == 'Avanzado'} ? 'bg-danger' : (${rutina.nivelDificultad == 'Intermedio'} ? 'bg-warning text-dark' : 'bg-info text-dark')"
+                                          th:text="${rutina.nivelDificultad}">
+                                        Nivel
+                                    </span>
+                                </div>
+                                <div class="card-body p-0">
+                                    <div th:if="${#lists.isEmpty(rutina.ejercicios)}" class="p-3 text-muted small">
+                                        Esta rutina aún no tiene ejercicios registrados.
+                                    </div>
+                                    <div th:if="${!#lists.isEmpty(rutina.ejercicios)}" class="table-responsive">
+                                        <table class="table table-sm table-striped align-middle mb-0">
+                                            <thead>
+                                                <tr>
+                                                    <th>Ejercicio</th>
+                                                    <th>Grupo Muscular</th>
+                                                    <th class="text-center">Series</th>
+                                                    <th class="text-center">Repeticiones</th>
+                                                    <th class="text-center">Descanso</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <tr th:each="ej : ${rutina.ejercicios}">
+                                                    <td class="fw-semibold" th:text="${ej.nombre}">Ejercicio</td>
+                                                    <td>
+                                                        <span class="badge bg-secondary-subtle text-secondary-emphasis"
+                                                              th:text="${ej.grupoMuscular}">Grupo</span>
+                                                    </td>
+                                                    <td class="text-center" th:text="${ej.series}">3</td>
+                                                    <td class="text-center" th:text="${ej.repeticiones}">12</td>
+                                                    <td class="text-center" th:text="${ej.descansoSegundos + ' seg'}">60 seg</td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Ventana modal para Renovar o Cambiar Membresía -->
+    <div class="modal fade" id="modalRenovarMembresia" tabindex="-1" aria-labelledby="tituloModalRenovar" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <form th:action="@{/socios/renovar/{id}(id=${socio.id})}" method="post">
+                    <div class="modal-header">
+                        <h5 class="modal-title fw-bold" id="tituloModalRenovar">
+                            <i class="fa-solid fa-rotate text-success me-2"></i>Renovar o Cambiar Membresía
+                        </h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="alert alert-info small">
+                            <i class="fa-solid fa-circle-info me-1"></i>
+                            Si la membresía actual sigue vigente, los días del nuevo plan se sumarán a su fecha de vencimiento. Si ya venció, iniciará a partir de hoy.
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="planIdRenovar" class="form-label fw-semibold">Selecciona el Plan</label>
+                            <select class="form-select" id="planIdRenovar" name="planId" required>
+                                <option value="" selected disabled>Elige un plan activo...</option>
+                                <option th:each="plan : ${planesActivos}"
+                                        th:value="${plan.id}"
+                                        th:text="${plan.nombre + ' - $' + #numbers.formatDecimal(plan.precio, 1, 'COMMA', 2, 'POINT') + ' (' + plan.duracionDias + ' días)'}">
+                                    Plan
+                                </option>
+                            </select>
+                        </div>
+
+                        <div class="mb-2">
+                            <label for="metodoPagoRenovar" class="form-label fw-semibold">Método de Pago</label>
+                            <select class="form-select" id="metodoPagoRenovar" name="metodoPago">
+                                <option value="Efectivo">Efectivo</option>
+                                <option value="Tarjeta">Tarjeta</option>
+                                <option value="Transferencia">Transferencia</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" class="btn btn-success">
+                            <i class="fa-solid fa-check me-1"></i>Confirmar Pago y Renovar
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script th:inline="javascript">
+        document.addEventListener('DOMContentLoaded', function () {
+            const mensajeExito = /*[[${mensajeExito}]]*/ null;
+            const mensajeError = /*[[${mensajeError}]]*/ null;
+
+            if (mensajeExito) {
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Operación exitosa',
+                    text: mensajeExito,
+                    confirmButtonText: 'Aceptar'
+                });
+            } else if (mensajeError) {
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Atención',
+                    text: mensajeError,
+                    confirmButtonText: 'Aceptar'
+                });
+            }
+        });
+    </script>
+</main>
+</body>
+</html>

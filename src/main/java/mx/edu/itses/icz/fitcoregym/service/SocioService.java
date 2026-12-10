@@ -34,6 +34,22 @@ public class SocioService {
         return socioRepository.findById(id);
     }
 
+    public String obtenerEstadoVigencia(Socio socio) {
+        if (socio == null || socio.getMembresiaActual() == null || socio.getMembresiaActual().getFechaVencimiento() == null) {
+            return "Sin membresía";
+        }
+        LocalDateTime ahora = LocalDateTime.now();
+        LocalDateTime vencimiento = socio.getMembresiaActual().getFechaVencimiento();
+
+        if (vencimiento.isBefore(ahora)) {
+            return "Vencida";
+        }
+        if (!vencimiento.isAfter(ahora.plusDays(7))) {
+            return "Próxima a vencer";
+        }
+        return "Vigente";
+    }
+
     public Socio crearSocio(
             String matricula,
             String nombre,
@@ -108,6 +124,49 @@ public class SocioService {
 
         socioRepository.save(socioExistente);
         return true;
+    }
+
+    public Socio renovarMembresia(String socioId, String planId, String metodoPago) {
+        Socio socio = socioRepository.findById(socioId)
+                .orElseThrow(() -> new IllegalArgumentException("No se encontró el socio seleccionado."));
+
+        Plan plan = planRepository.findById(planId)
+                .orElseThrow(() -> new IllegalArgumentException("El plan seleccionado no existe o no está disponible."));
+
+        LocalDateTime ahora = LocalDateTime.now();
+        Socio.MembresiaActual actual = socio.getMembresiaActual();
+
+        boolean aunVigente = actual != null
+                && actual.getFechaVencimiento() != null
+                && actual.getFechaVencimiento().isAfter(ahora);
+
+        LocalDateTime baseCalculo = aunVigente ? actual.getFechaVencimiento() : ahora;
+        LocalDateTime fechaInicio = (aunVigente && actual.getFechaInicio() != null) ? actual.getFechaInicio() : ahora;
+        LocalDateTime nuevaFechaVencimiento = baseCalculo.plusDays(plan.getDuracionDias());
+
+        Socio.MembresiaActual membresiaActualizada = Socio.MembresiaActual.builder()
+                .planId(plan.getId())
+                .nombrePlan(plan.getNombre())
+                .precioPagado(plan.getPrecio())
+                .fechaInicio(fechaInicio)
+                .fechaVencimiento(nuevaFechaVencimiento)
+                .estado("Vigente")
+                .build();
+
+        Socio.Pago nuevoPago = Socio.Pago.builder()
+                .fechaPago(ahora)
+                .monto(plan.getPrecio())
+                .metodoPago((metodoPago != null && !metodoPago.isBlank()) ? metodoPago : "Efectivo")
+                .planNombre(plan.getNombre())
+                .build();
+
+        if (socio.getHistorialPagos() == null) {
+            socio.setHistorialPagos(new ArrayList<>());
+        }
+        socio.getHistorialPagos().add(nuevoPago);
+        socio.setMembresiaActual(membresiaActualizada);
+
+        return socioRepository.save(socio);
     }
 
     public boolean eliminarSocioLogico(String id) {
