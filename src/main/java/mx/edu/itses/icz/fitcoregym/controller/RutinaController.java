@@ -20,11 +20,21 @@ public class RutinaController {
     private final RutinaService rutinaService;
     private final SocioService socioService;
 
-    // 1. Listado de rutinas activas y lista de socios activos para el modal
+    // 1. Listado de rutinas activas con buscador y filtro por nivel de dificultad
     @GetMapping
-    public String listarRutinas(Model model) {
-        model.addAttribute("rutinas", rutinaService.obtenerCatalogoRutinasActivas());
+    public String listarRutinas(
+            @RequestParam(defaultValue = "") String q,
+            @RequestParam(defaultValue = "TODOS") String nivel,
+            Model model
+    ) {
+        String textoLimpio = (q != null) ? q.trim() : "";
+        String nivelLimpio = (nivel != null && !nivel.isBlank()) ? nivel.trim() : "TODOS";
+
+        model.addAttribute("rutinas", rutinaService.buscarCatalogoRutinas(textoLimpio, nivelLimpio));
         model.addAttribute("sociosActivos", socioService.obtenerSociosActivos());
+        model.addAttribute("q", textoLimpio);
+        model.addAttribute("nivel", nivelLimpio);
+
         return "rutinas/index";
     }
 

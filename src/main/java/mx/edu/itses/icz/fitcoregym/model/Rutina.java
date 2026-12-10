@@ -5,44 +5,54 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.index.Indexed;
+import org.springframework.data.mongodb.core.index.TextIndexed;
 import org.springframework.data.mongodb.core.mapping.Document;
+import org.springframework.data.mongodb.core.mapping.TextScore;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
 @Data
+@Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@Builder
-@Document(collection = "rutinas")
+@Document(collection = "rutinas", language = "spanish")
 public class Rutina {
 
     @Id
     private String id;
 
-    // Referencia al _id del documento Socio
+    @Indexed
     private String socioId;
 
+    @TextIndexed(weight = 3)
     private String nombre;
+
     private String nivelDificultad;
+
+    @TextIndexed(weight = 2)
     private String objetivo;
 
-    // Arreglo embebido de ejercicios
     @Builder.Default
     private List<Ejercicio> ejercicios = new ArrayList<>();
 
-    @Builder.Default
-    private Boolean activa = true;
-
+    private Boolean activa;
     private LocalDateTime fechaEliminacion;
 
+    @TextScore
+    private Float score;
+
     @Data
+    @Builder
     @NoArgsConstructor
     @AllArgsConstructor
-    @Builder
     public static class Ejercicio {
+
+        @TextIndexed(weight = 1)
         private String nombre;
+
         private String grupoMuscular;
         private Integer series;
         private String repeticiones;

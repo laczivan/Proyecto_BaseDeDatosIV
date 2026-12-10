@@ -18,7 +18,7 @@
         }
     </style>
 
-    <!-- Sección 1: Breadcrumb -->
+    <!-- Ruta de navegación superior -->
     <nav aria-label="breadcrumb" class="mb-3">
         <ol class="breadcrumb">
             <li class="breadcrumb-item"><a th:href="@{/}">Inicio</a></li>
@@ -26,7 +26,7 @@
         </ol>
     </nav>
 
-    <!-- Sección 2: Encabezado y botón Nuevo Socio -->
+    <!-- Encabezado y botón Nuevo Socio -->
     <section class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <div>
             <h2 class="fw-bold mb-0">
@@ -39,15 +39,55 @@
         </button>
     </section>
 
+    <!-- Barra de búsqueda y filtro por vigencia -->
+    <section class="card shadow-sm border-0 mb-3">
+        <div class="card-body py-2 px-3">
+            <form method="get" th:action="@{/socios}" class="row g-2 align-items-center">
+                <input type="hidden" name="page" value="0">
+                <input type="hidden" name="size" th:value="${size}">
+
+                <div class="col-md-5">
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text bg-white"><i class="fa-solid fa-magnifying-glass text-muted"></i></span>
+                        <input type="text" class="form-control" name="q" th:value="${q}"
+                               placeholder="Buscar por matrícula, nombre o correo...">
+                    </div>
+                </div>
+
+                <div class="col-md-4">
+                    <select name="vigencia" class="form-select form-select-sm" onchange="this.form.submit()">
+                        <option value="TODOS" th:selected="${vigencia == 'TODOS'}">Vigencia: Todas</option>
+                        <option value="VIGENTE" th:selected="${vigencia == 'VIGENTE'}">Solo Vigentes</option>
+                        <option value="PROXIMA" th:selected="${vigencia == 'PROXIMA'}">Próximas a vencer (≤ 7 días)</option>
+                        <option value="VENCIDA" th:selected="${vigencia == 'VENCIDA'}">Solo Vencidas</option>
+                    </select>
+                </div>
+
+                <div class="col-md-3 d-flex gap-2 justify-content-md-end">
+                    <button type="submit" class="btn btn-sm btn-primary">
+                        <i class="fa-solid fa-filter me-1"></i>Filtrar
+                    </button>
+                    <a th:if="${!#strings.isEmpty(q) or vigencia != 'TODOS'}"
+                       th:href="@{/socios(size=${size})}"
+                       class="btn btn-sm btn-outline-secondary">
+                        <i class="fa-solid fa-rotate-left me-1"></i>Limpiar
+                    </a>
+                </div>
+            </form>
+        </div>
+    </section>
+
     <!-- Barra superior de control de paginación -->
     <section class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
         <span class="text-muted small"
-              th:text="'Mostrando ' + ${paginaSocios.numberOfElements} + ' de ' + ${paginaSocios.totalElements} + ' socios activos'">
-            Mostrando 0 de 0 socios activos
+              th:text="'Mostrando ' + ${paginaSocios.numberOfElements} + ' de ' + ${paginaSocios.totalElements} + ' socios encontrados'">
+            Mostrando 0 de 0 socios encontrados
         </span>
 
         <form method="get" th:action="@{/socios}" class="d-flex align-items-center gap-2">
             <input type="hidden" name="page" value="0">
+            <input type="hidden" name="q" th:value="${q}">
+            <input type="hidden" name="vigencia" th:value="${vigencia}">
             <label for="selectSize" class="form-label small text-muted mb-0">Registros por página:</label>
             <select id="selectSize" name="size" class="form-select form-select-sm w-auto" onchange="this.form.submit()">
                 <option value="5" th:selected="${size == 5}">5</option>
@@ -57,7 +97,7 @@
         </form>
     </section>
 
-    <!-- Sección 3: Tabla de Socios -->
+    <!-- Tabla de Socios -->
     <section class="card shadow-sm border-0">
         <div class="card-body p-0">
             <div class="table-responsive">
@@ -76,7 +116,7 @@
                     <tbody>
                         <tr th:if="${paginaSocios.empty}">
                             <td colspan="7" class="text-center text-muted py-4">
-                                No hay socios activos registrados en el sistema.
+                                No se encontraron socios que coincidan con los criterios de búsqueda.
                             </td>
                         </tr>
                         <tr th:each="socio : ${paginaSocios.content}"
@@ -113,13 +153,11 @@
                             </td>
                             <td class="text-center">
                                 <div class="d-inline-flex gap-1">
-                                    <!-- Acción Ver (se completará en Fase 5) -->
                                     <a th:href="@{/socios/ver/{id}(id=${socio.id})}"
                                        class="btn btn-outline-info btn-accion"
                                        title="Ver detalle y pagos">
                                         <i class="fa-solid fa-eye"></i>
                                     </a>
-                                    <!-- Acción Modificar -->
                                     <button type="button"
                                             class="btn btn-outline-warning btn-accion"
                                             title="Modificar socio"
@@ -127,7 +165,6 @@
                                             onclick="abrirModalEditar(this.dataset.id)">
                                         <i class="fa-solid fa-pen"></i>
                                     </button>
-                                    <!-- Acción Eliminar -->
                                     <button type="button"
                                             class="btn btn-outline-danger btn-accion"
                                             title="Dar de baja socio"
@@ -145,11 +182,12 @@
         </div>
     </section>
 
-    <!-- Sección 4: Paginación Bootstrap -->
+    <!-- Paginación Bootstrap conservando filtros q y vigencia -->
     <nav th:if="${paginaSocios.totalPages > 0}" aria-label="Paginación de socios" class="mt-3">
         <ul class="pagination justify-content-center mb-0">
             <li class="page-item" th:classappend="${paginaSocios.first} ? 'disabled'">
-                <a class="page-link" th:href="@{/socios(page=${paginaSocios.number - 1}, size=${size})}">
+                <a class="page-link"
+                   th:href="@{/socios(page=${paginaSocios.number - 1}, size=${size}, q=${q}, vigencia=${vigencia})}">
                     Anterior
                 </a>
             </li>
@@ -157,11 +195,12 @@
                 th:each="i : ${#numbers.sequence(0, paginaSocios.totalPages - 1)}"
                 th:classappend="${i == paginaSocios.number} ? 'active'">
                 <a class="page-link"
-                   th:href="@{/socios(page=${i}, size=${size})}"
+                   th:href="@{/socios(page=${i}, size=${size}, q=${q}, vigencia=${vigencia})}"
                    th:text="${i + 1}">1</a>
             </li>
             <li class="page-item" th:classappend="${paginaSocios.last} ? 'disabled'">
-                <a class="page-link" th:href="@{/socios(page=${paginaSocios.number + 1}, size=${size})}">
+                <a class="page-link"
+                   th:href="@{/socios(page=${paginaSocios.number + 1}, size=${size}, q=${q}, vigencia=${vigencia})}">
                     Siguiente
                 </a>
             </li>
@@ -206,7 +245,6 @@
                                    name="correo" placeholder="fernanda.rios@correo.com" required>
                         </div>
 
-                        <!-- Bloque visible solo en alta de nuevo socio -->
                         <div id="bloqueMembresiaInicial" class="border-top pt-3 mt-3">
                             <h6 class="fw-bold text-success mb-2">
                                 <i class="fa-solid fa-id-card me-1"></i>Membresía Inicial
@@ -232,7 +270,6 @@
                             </div>
                         </div>
 
-                        <!-- Aviso visible solo en modo edición -->
                         <div id="avisoEdicionMembresia" class="alert alert-light border small mb-0 d-none">
                             <i class="fa-solid fa-circle-info text-primary me-1"></i>
                             Membresía actual: <strong id="textoPlanActual">-</strong>.

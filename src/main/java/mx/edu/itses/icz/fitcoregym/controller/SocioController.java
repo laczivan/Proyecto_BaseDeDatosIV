@@ -27,22 +27,28 @@ public class SocioController {
     private final PlanService planService;
     private final RutinaService rutinaService;
 
-    // 1. Listado paginado de socios activos con proyección DTO y catálogo de planes activos para el modal
+    // 1. Listado paginado de socios activos con buscador y filtro de vigencia
     @GetMapping
     public String listarSocios(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "5") int size,
+            @RequestParam(defaultValue = "") String q,
+            @RequestParam(defaultValue = "TODOS") String vigencia,
             Model model
     ) {
         int paginaSegura = Math.max(page, 0);
         int tamanoSeguro = (size < 1 || size > 50) ? 5 : size;
+        String textoLimpio = (q != null) ? q.trim() : "";
+        String vigenciaLimpia = (vigencia != null && !vigencia.isBlank()) ? vigencia.trim().toUpperCase() : "TODOS";
 
         Pageable pageable = PageRequest.of(paginaSegura, tamanoSeguro, Sort.by("matricula").ascending());
-        Page<SocioCatalogoDTO> paginaSocios = socioService.obtenerCatalogoSociosActivos(pageable);
+        Page<SocioCatalogoDTO> paginaSocios = socioService.buscarCatalogoSocios(textoLimpio, vigenciaLimpia, pageable);
 
         model.addAttribute("paginaSocios", paginaSocios);
         model.addAttribute("planesActivos", planService.obtenerCatalogoPlanesActivos());
         model.addAttribute("size", tamanoSeguro);
+        model.addAttribute("q", textoLimpio);
+        model.addAttribute("vigencia", vigenciaLimpia);
 
         return "socios/index";
     }

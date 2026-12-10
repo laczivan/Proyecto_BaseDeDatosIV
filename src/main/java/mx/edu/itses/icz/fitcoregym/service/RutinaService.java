@@ -7,6 +7,7 @@ import mx.edu.itses.icz.fitcoregym.model.Rutina;
 import mx.edu.itses.icz.fitcoregym.model.Socio;
 import mx.edu.itses.icz.fitcoregym.repository.RutinaRepository;
 import mx.edu.itses.icz.fitcoregym.repository.SocioRepository;
+import org.springframework.data.mongodb.core.query.TextCriteria;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -26,36 +27,98 @@ public class RutinaService {
     }
 
     public List<RutinaListadoDTO> obtenerCatalogoRutinasActivas() {
-        List<RutinaCatalogoDTO> proyectadas = rutinaRepository.findCatalogoRutinasActivas();
+        return mapearProyeccionesAListado(rutinaRepository.findCatalogoRutinasActivas());
+    }
+
+    public List<RutinaListadoDTO> buscarCatalogoRutinas(String textoBusqueda, String nivelDificultad) {
+        boolean tieneTexto = textoBusqueda != null && !textoBusqueda.isBlank();
+        boolean tieneNivel = nivelDificultad != null && !nivelDificultad.isBlank()
+                && !"TODOS".equalsIgnoreCase(nivelDificultad.trim());
+
+        if (!tieneTexto && !tieneNivel) {
+            return obtenerCatalogoRutinasActivas();
+        }
+
+        if (!tieneTexto) {
+            return mapearProyeccionesAListado(rutinaRepository.findCatalogoPorNivel(nivelDificultad.trim()));
+        }
+
+        // Búsqueda Full-Text sobre el índice ponderado (nombre, objetivo y ejercicios.nombre)
+        TextCriteria criteria = TextCriteria.forLanguage("spanish")
+                .matching(textoBusqueda.trim());
+
+        List<Rutina> encontradas = tieneNivel
+                ? rutinaRepository.findByActivaTrueAndNivelDificultadOrderByScoreDesc(nivelDificultad.trim(), criteria)
+                : rutinaRepository.findByActivaTrueOrderByScoreDesc(criteria);
+
+        return mapearEntidadesAListado(encontradas);
+    }
+
+    private List<RutinaListadoDTO> mapearProyeccionesAListado(List<RutinaCatalogoDTO> proyectadas) {
         if (proyectadas.isEmpty()) {
             return List.of();
         }
 
-        Set<String> socioIds = proyectadas.stream()
-                .map(RutinaCatalogoDTO::socioId)
+        Map<String, Socio> mapaSocios = obtenerMapaSocios(
+                proyectadas.stream().map(RutinaCatalogoDTO::socioId).collect(Collectors.toSet())
+        );
+
+        return proyectadas.stream().map(r -> construirItemListado(
+                r.id(), r.socioId(), r.nombre(), r.nivelDificultad(), r.objetivo(), r.ejercicios(), mapaSocios
+        )).toList();
+    }
+
+    private List<RutinaListadoDTO> mapearEntidadesAListado(List<Rutina> rutinas) {
+        if (rutinas.isEmpty()) {
+            return List.of();
+        }
+
+        Map<String, Socio> mapaSocios = obtenerMapaSocios(
+                rutinas.stream().map(Rutina::getSocioId).collect(Collectors.toSet())
+        );
+
+        return rutinas.stream().map(r -> construirItemListado(
+                r.getId(), r.getSocioId(), r.getNombre(), r.getNivelDificultad(), r.getObjetivo(), r.getEjercicios(), mapaSocios
+        )).toList();
+    }
+
+    private Map<String, Socio> obtenerMapaSocios(Set<String> socioIds) {
+        Set<String> idsValidos = socioIds.stream()
                 .filter(Objects::nonNull)
                 .collect(Collectors.toSet());
 
-        Map<String, Socio> mapaSocios = socioRepository.findAllById(socioIds).stream()
+        if (idsValidos.isEmpty()) {
+            return Map.of();
+        }
+
+        return socioRepository.findAllById(idsValidos).stream()
                 .collect(Collectors.toMap(Socio::getId, Function.identity()));
+    }
 
-        return proyectadas.stream().map(r -> {
-            Socio socio = mapaSocios.get(r.socioId());
-            String matricula = (socio != null && socio.getMatricula() != null) ? socio.getMatricula() : "S/M";
-            String nombreSocio = (socio != null && socio.getNombre() != null) ? socio.getNombre() : "Socio no disponible";
-            int totalEjercicios = (r.ejercicios() != null) ? r.ejercicios().size() : 0;
+    private RutinaListadoDTO construirItemListado(
+            String id,
+            String socioId,
+            String nombre,
+            String nivelDificultad,
+            String objetivo,
+            List<Rutina.Ejercicio> ejercicios,
+            Map<String, Socio> mapaSocios
+    ) {
+        Socio socio = mapaSocios.get(socioId);
+        String matricula = (socio != null && socio.getMatricula() != null) ? socio.getMatricula() : "S/M";
+        String nombreSocio = (socio != null && socio.getNombre() != null) ? socio.getNombre() : "Socio no disponible";
+        int totalEjercicios = (ejercicios != null) ? ejercicios.size() : 0;
 
-            return new RutinaListadoDTO(
-                    r.id(),
-                    r.socioId(),
-                    matricula,
-                    nombreSocio,
-                    r.nombre(),
-                    r.nivelDificultad(),
-                    r.objetivo(),
-                    totalEjercicios
-            );
-        }).toList();
+        return new RutinaListadoDTO(
+                id,
+                socioId,
+                matricula,
+                nombreSocio,
+                nombre,
+                nivelDificultad,
+                objetivo,
+                totalEjercicios
+        );
     }
 
     public List<Rutina> obtenerRutinasPorSocio(String socioId) {

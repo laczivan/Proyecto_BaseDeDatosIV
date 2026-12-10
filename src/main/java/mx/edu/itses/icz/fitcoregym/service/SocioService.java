@@ -14,6 +14,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 @Service
 @RequiredArgsConstructor
@@ -28,6 +29,27 @@ public class SocioService {
 
     public Page<SocioCatalogoDTO> obtenerCatalogoSociosActivos(Pageable pageable) {
         return socioRepository.findCatalogoSociosActivos(pageable);
+    }
+
+    public Page<SocioCatalogoDTO> buscarCatalogoSocios(String textoBusqueda, String filtroVigencia, Pageable pageable) {
+        boolean tieneTexto = textoBusqueda != null && !textoBusqueda.isBlank();
+        String filtroNormalizado = (filtroVigencia != null && !filtroVigencia.isBlank())
+                ? filtroVigencia.trim().toUpperCase()
+                : "TODOS";
+
+        if (!tieneTexto && "TODOS".equals(filtroNormalizado)) {
+            return socioRepository.findCatalogoSociosActivos(pageable);
+        }
+
+        String regex = tieneTexto ? Pattern.quote(textoBusqueda.trim()) : ".*";
+        LocalDateTime ahora = LocalDateTime.now();
+
+        return switch (filtroNormalizado) {
+            case "VIGENTE" -> socioRepository.buscarPorTextoYVigentes(regex, ahora.plusDays(7), pageable);
+            case "PROXIMA" -> socioRepository.buscarPorTextoYProximosAVencer(regex, ahora, ahora.plusDays(7), pageable);
+            case "VENCIDA" -> socioRepository.buscarPorTextoYVencidos(regex, ahora, pageable);
+            default -> socioRepository.buscarPorTexto(regex, pageable);
+        };
     }
 
     public Optional<Socio> obtenerPorId(String id) {

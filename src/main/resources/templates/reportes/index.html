@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/base :: layout(~{::title}, ~{::main})}">
+<head>
+    <title>Reportes Financieros y Estadísticos - Fit Core Gym</title>
+</head>
+<body>
+<main>
+    <!-- Ruta de navegación superior -->
+    <nav aria-label="breadcrumb" class="mb-3">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a th:href="@{/}">Inicio</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Reportes</li>
+        </ol>
+    </nav>
+
+    <!-- Encabezado del módulo -->
+    <section class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+        <div>
+            <h2 class="fw-bold mb-0">
+                <i class="fa-solid fa-chart-line text-primary me-2"></i>Reportes Financieros y Estadísticos
+            </h2>
+            <p class="text-muted small mb-0">Indicadores calculados en tiempo real mediante agregaciones de MongoDB</p>
+        </div>
+        <a th:href="@{/reportes}" class="btn btn-outline-primary btn-sm">
+            <i class="fa-solid fa-arrows-rotate me-1"></i>Actualizar Datos
+        </a>
+    </section>
+
+    <!-- Tarjetas de Indicadores Clave (KPIs) -->
+    <section class="row g-3 mb-4">
+        <!-- Indicador 1: Ingresos Totales Acumulados -->
+        <div class="col-md-4">
+            <div class="card shadow-sm border-0 border-start border-4 border-success h-100">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <span class="text-muted small text-uppercase fw-semibold">Ingresos Totales Acumulados</span>
+                            <h3 class="fw-bold text-success mt-1 mb-1"
+                                th:text="${'$' + #numbers.formatDecimal(resumen.ingresosTotales, 1, 'COMMA', 2, 'POINT') + ' MXN'}">
+                                $0.00 MXN
+                            </h3>
+                            <small class="text-muted"
+                                   th:text="'En ' + ${resumen.totalPagosRegistrados} + ' pago(s) registrado(s)'">
+                                En 0 pago(s) registrado(s)
+                            </small>
+                        </div>
+                        <div class="bg-success-subtle text-success rounded-3 p-3">
+                            <i class="fa-solid fa-sack-dollar fa-lg"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Indicador 2: Total de Socios Vigentes -->
+        <div class="col-md-4">
+            <div class="card shadow-sm border-0 border-start border-4 border-primary h-100">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <span class="text-muted small text-uppercase fw-semibold">Total de Socios Vigentes</span>
+                            <h3 class="fw-bold text-primary mt-1 mb-1" th:text="${resumen.totalSociosVigentes}">
+                                0
+                            </h3>
+                            <small class="text-muted"
+                                   th:text="'De ' + ${resumen.totalSociosActivos} + ' socio(s) activo(s) en catálogo'">
+                                De 0 socio(s) activo(s) en catálogo
+                            </small>
+                        </div>
+                        <div class="bg-primary-subtle text-primary rounded-3 p-3">
+                            <i class="fa-solid fa-user-check fa-lg"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Indicador 3: Plan Más Contratado -->
+        <div class="col-md-4">
+            <div class="card shadow-sm border-0 border-start border-4 border-warning h-100">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <span class="text-muted small text-uppercase fw-semibold">Plan Más Contratado</span>
+                            <h3 class="fw-bold text-dark mt-1 mb-1" th:text="${resumen.planMasContratado}">
+                                Sin datos
+                            </h3>
+                            <small class="text-muted"
+                                   th:text="${resumen.cantidadPlanMasContratado} + ' socio(s) activo(s) inscrito(s)'">
+                                0 socio(s) activo(s) inscrito(s)
+                            </small>
+                        </div>
+                        <div class="bg-warning-subtle text-warning-emphasis rounded-3 p-3">
+                            <i class="fa-solid fa-award fa-lg"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Tablas de Desglose Financiero y Estadístico -->
+    <section class="row g-4">
+        <!-- Tabla 1: Desglose de Ingresos por Método de Pago -->
+        <div class="col-lg-6">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+                    <span class="fw-semibold">
+                        <i class="fa-solid fa-credit-card text-success me-2"></i>Ingresos por Método de Pago
+                    </span>
+                    <span class="badge bg-success">Historial Global</span>
+                </div>
+                <div class="card-body p-0">
+                    <div th:if="${#lists.isEmpty(resumen.ingresosPorMetodoPago)}" class="text-center text-muted py-4">
+                        No hay pagos registrados para generar el desglose.
+                    </div>
+
+                    <div th:if="${!#lists.isEmpty(resumen.ingresosPorMetodoPago)}" class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Método de Pago</th>
+                                    <th class="text-center">Pagos</th>
+                                    <th class="text-end">Total Recaudado</th>
+                                    <th style="width: 28%;">Participación</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr th:each="item : ${resumen.ingresosPorMetodoPago}">
+                                    <td class="fw-semibold">
+                                        <i class="fa-solid me-2 text-muted"
+                                           th:classappend="${item.metodoPago == 'Tarjeta'} ? 'fa-credit-card' : (${item.metodoPago == 'Transferencia'} ? 'fa-building-columns' : 'fa-money-bill-wave')"></i>
+                                        <span th:text="${item.metodoPago}">Efectivo</span>
+                                    </td>
+                                    <td class="text-center">
+                                        <span class="badge bg-secondary rounded-pill" th:text="${item.cantidadPagos}">0</span>
+                                    </td>
+                                    <td class="text-end fw-bold text-success"
+                                        th:text="${'$' + #numbers.formatDecimal(item.totalRecaudado, 1, 'COMMA', 2, 'POINT')}">
+                                        $0.00
+                                    </td>
+                                    <td>
+                                        <div class="d-flex align-items-center gap-2">
+                                            <div class="progress flex-grow-1" style="height: 8px;">
+                                                <div class="progress-bar bg-success" role="progressbar"
+                                                     th:style="'width: ' + ${item.porcentaje} + '%'"
+                                                     th:aria-valuenow="${item.porcentaje}" aria-valuemin="0" aria-valuemax="100">
+                                                </div>
+                                            </div>
+                                            <small class="text-muted fw-semibold" th:text="${item.porcentaje + '%'}">0%</small>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                            <tfoot class="table-light fw-bold">
+                                <tr>
+                                    <td>Total Acumulado</td>
+                                    <td class="text-center" th:text="${resumen.totalPagosRegistrados}">0</td>
+                                    <td class="text-end text-success"
+                                        th:text="${'$' + #numbers.formatDecimal(resumen.ingresosTotales, 1, 'COMMA', 2, 'POINT') + ' MXN'}">
+                                        $0.00 MXN
+                                    </td>
+                                    <td>100%</td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tabla 2: Socios Activos Inscritos por Plan -->
+        <div class="col-lg-6">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+                    <span class="fw-semibold">
+                        <i class="fa-solid fa-id-card-clip text-warning me-2"></i>Socios Activos por Plan
+                    </span>
+                    <span class="badge bg-warning text-dark">Membresías Activas</span>
+                </div>
+                <div class="card-body p-0">
+                    <div th:if="${#lists.isEmpty(resumen.sociosPorPlan)}" class="text-center text-muted py-4">
+                        No hay socios activos con plan asignado.
+                    </div>
+
+                    <div th:if="${!#lists.isEmpty(resumen.sociosPorPlan)}" class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Plan</th>
+                                    <th class="text-center">Socios</th>
+                                    <th class="text-end">Facturación Actual</th>
+                                    <th style="width: 28%;">Distribución</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr th:each="planStat : ${resumen.sociosPorPlan}">
+                                    <td class="fw-semibold text-primary" th:text="${planStat.nombrePlan}">Plan</td>
+                                    <td class="text-center">
+                                        <span class="badge bg-primary rounded-pill" th:text="${planStat.cantidadSocios}">0</span>
+                                    </td>
+                                    <td class="text-end fw-semibold"
+                                        th:text="${'$' + #numbers.formatDecimal(planStat.ingresosActuales, 1, 'COMMA', 2, 'POINT')}">
+                                        $0.00
+                                    </td>
+                                    <td>
+                                        <div class="d-flex align-items-center gap-2">
+                                            <div class="progress flex-grow-1" style="height: 8px;">
+                                                <div class="progress-bar bg-primary" role="progressbar"
+                                                     th:style="'width: ' + ${planStat.porcentaje} + '%'"
+                                                     th:aria-valuenow="${planStat.porcentaje}" aria-valuemin="0" aria-valuemax="100">
+                                                </div>
+                                            </div>
+                                            <small class="text-muted fw-semibold" th:text="${planStat.porcentaje + '%'}">0%</small>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                            <tfoot class="table-light fw-bold">
+                                <tr>
+                                    <td>Total Socios Activos</td>
+                                    <td class="text-center" th:text="${resumen.totalSociosActivos}">0</td>
+                                    <td class="text-end">—</td>
+                                    <td>100%</td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+</main>
+</body>
+</html>
